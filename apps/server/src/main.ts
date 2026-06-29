@@ -1,5 +1,3 @@
-import "./instrument";
-
 import {
   INestApplication,
   ValidationPipe,
@@ -39,6 +37,7 @@ async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
   app.set("trust proxy", 1);
+  app.useBodyParser("json", { limit: "10mb" });
   app.use(
     helmet({
       contentSecurityPolicy: {

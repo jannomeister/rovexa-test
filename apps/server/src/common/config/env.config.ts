@@ -1,4 +1,4 @@
-import { bool, cleanEnv, email, num, str, url } from "envalid";
+import { cleanEnv, num, str, url } from "envalid";
 
 export enum EnvKey {
   port = "port",
@@ -6,9 +6,10 @@ export enum EnvKey {
   isProd = "isProd",
   isTest = "isTest",
   isCi = "isCi",
-  database = "database",
   defaults = "defaults",
 }
+
+export type VisionProvider = "openai" | "gemini";
 
 export interface AppDefaults {
   secretKey: string;
@@ -16,38 +17,21 @@ export interface AppDefaults {
   appName: string;
 }
 
-export interface Database {
-  host: string;
-  port: number;
-  user: string;
-  password: string;
-  name: string;
+export interface OpenAiVisionConfig {
+  apiKey: string;
+  model: string;
 }
 
-export interface StripeConfig {
-  secretKey: string;
-  webhookSecret: string;
+export interface GeminiVisionConfig {
+  apiKey: string;
+  model: string;
 }
 
-export interface EmailConfig {
-  host: string;
-  port: number;
-  user: string;
-  password: string;
-  from: string;
-  secure: boolean;
-}
-
-export interface Auth0 {
-  domain: string;
-  clientId: string;
-  clientSecret: string;
-}
-
-export interface SentryConfig {
-  dsn: string;
-  tracesSampleRate: number;
-  profilesSampleRate: number;
+export interface VisionConfig {
+  provider: VisionProvider;
+  fallback?: VisionProvider;
+  openai: OpenAiVisionConfig;
+  gemini: GeminiVisionConfig;
 }
 
 export interface EnvConfig {
@@ -57,10 +41,11 @@ export interface EnvConfig {
   isTest: boolean;
   isCi: boolean;
   defaults: AppDefaults;
-  database: Database;
-  stripe: StripeConfig;
-  email: EmailConfig;
-  sentry: SentryConfig;
+  vision: VisionConfig;
+}
+
+function stripOptionalQuotes(value: string): string {
+  return value.replace(/^["']|["']$/g, "").trim();
 }
 
 export const envConfiguration = (): EnvConfig => {
@@ -73,34 +58,24 @@ export const envConfiguration = (): EnvConfig => {
     APP_SECRET_KEY: str(),
     SERVER_BASE_URL: url(),
 
-    // database
-    DATABASE_HOST: str(),
-    DATABASE_PORT: num(),
-    DATABASE_USER: str(),
-    DATABASE_PASSWORD: str(),
-    DATABASE_NAME: str(),
-
-    // stripe
-    STRIPE_SECRET_KEY: str(),
-    STRIPE_WEBHOOK_SECRET: str({ default: "" }),
-
-    // email (SMTP)
-    SMTP_HOST: str({ default: "localhost" }),
-    SMTP_PORT: num({ default: 587 }),
-    SMTP_USER: str({ default: "" }),
-    SMTP_PASSWORD: str({ default: "" }),
-    SMTP_FROM: email({ default: "noreply@localhost" }),
-    SMTP_SECURE: bool({ default: false }),
-
-    // Sentry (optional; leave DSN empty to disable at runtime)
-    SENTRY_DSN: str({ default: "" }),
-    SENTRY_TRACES_SAMPLE_RATE: num({ default: 0 }),
-    SENTRY_PROFILES_SAMPLE_RATE: num({ default: 0 }),
+    AI_VISION_PROVIDER: str({
+      choices: ["openai", "gemini"],
+      default: "openai",
+    }),
+    AI_VISION_FALLBACK: str({
+      choices: ["", "openai", "gemini"],
+      default: "",
+    }),
+    OPENAI_API_KEY: str({ default: "" }),
+    OPENAI_MODEL: str({ default: "gpt-4o-mini" }),
+    GEMINI_API_KEY: str({ default: "" }),
+    GEMINI_MODEL: str({ default: "gemini-1.5-flash" }),
   });
 
   const isDev = env.NODE_ENV === "development";
   const isProd = env.NODE_ENV === "production";
   const isTest = env.NODE_ENV === "test";
+  const fallback = env.AI_VISION_FALLBACK || undefined;
 
   return {
     port: env.PORT,
@@ -113,29 +88,17 @@ export const envConfiguration = (): EnvConfig => {
       secretKey: env.APP_SECRET_KEY,
       serverBaseUrl: env.SERVER_BASE_URL,
     },
-    database: {
-      host: env.DATABASE_HOST,
-      name: env.DATABASE_NAME,
-      user: env.DATABASE_USER,
-      password: env.DATABASE_PASSWORD,
-      port: env.DATABASE_PORT,
-    },
-    stripe: {
-      secretKey: env.STRIPE_SECRET_KEY,
-      webhookSecret: env.STRIPE_WEBHOOK_SECRET,
-    },
-    email: {
-      host: env.SMTP_HOST,
-      port: env.SMTP_PORT,
-      user: env.SMTP_USER,
-      password: env.SMTP_PASSWORD,
-      from: env.SMTP_FROM,
-      secure: env.SMTP_SECURE,
-    },
-    sentry: {
-      dsn: env.SENTRY_DSN,
-      tracesSampleRate: env.SENTRY_TRACES_SAMPLE_RATE,
-      profilesSampleRate: env.SENTRY_PROFILES_SAMPLE_RATE,
+    vision: {
+      provider: env.AI_VISION_PROVIDER,
+      fallback,
+      openai: {
+        apiKey: stripOptionalQuotes(env.OPENAI_API_KEY),
+        model: env.OPENAI_MODEL,
+      },
+      gemini: {
+        apiKey: stripOptionalQuotes(env.GEMINI_API_KEY),
+        model: env.GEMINI_MODEL,
+      },
     },
   };
 };

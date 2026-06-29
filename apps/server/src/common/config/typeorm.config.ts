@@ -3,13 +3,16 @@ import "dotenv/config";
 
 import { DataSource, DataSourceOptions } from "typeorm";
 
-import { getDatabaseConfig } from "./database.config";
-import { envConfiguration } from "./env.config";
-
-const { database } = envConfiguration();
-
-const AppDataSource = new DataSource(
-  getDatabaseConfig(database, true) as DataSourceOptions,
-);
+const AppDataSource = new DataSource({
+  type: "postgres",
+  host: process.env.DATABASE_HOST,
+  port: Number(process.env.DATABASE_PORT),
+  username: process.env.DATABASE_USER,
+  password: process.env.DATABASE_PASSWORD,
+  database: process.env.DATABASE_NAME,
+  entities: [`${__dirname}/../../**/*.entity{.ts,.js}`],
+  migrations: [`${__dirname}/../../migrations/*{.ts,.js}`],
+  synchronize: false,
+} as DataSourceOptions);
 
 export default AppDataSource;
