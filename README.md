@@ -11,6 +11,46 @@ No auth, no database, no camera capture — photo library upload only.
 
 ---
 
+## Tech stack (and why)
+
+### Monorepo & language
+
+| Tool | Why |
+|------|-----|
+| **TypeScript** | End-to-end typing between mobile and server — shared shapes like `FoodAnalysisResult`, fewer runtime surprises, better refactors. |
+| **Turborepo + npm workspaces** | One repo for mobile and API; install once at the root, run either app with filtered scripts (`dev:server`, etc.). |
+| **Node.js 20+** | Modern LTS, matches NestJS and Expo tooling requirements. |
+
+### Mobile — `apps/mobile`
+
+| Tool | Why |
+|------|-----|
+| **Expo (SDK 54)** | Matches the brief, fast iteration with Expo Go, no native build setup needed for a test app. |
+| **React Native** | Real mobile UI on iOS and Android from a single codebase — closer to how Rovexa would ship than a web wrapper. |
+| **Expo Router** | File-based routing with minimal config; keeps a one-screen app simple without bolting on navigation boilerplate. |
+| **expo-image-picker** | Direct fit for “pick from library” — handles permissions and returns base64 for the API in one call. |
+| **expo-image** | Efficient image preview with good caching behaviour for the selected meal photo. |
+
+### Server — `apps/server`
+
+| Tool | Why |
+|------|-----|
+| **NestJS** | Clear module/controller/service structure for a small API proxy; built-in validation, versioning (`/v1/...`), and Swagger out of the box. |
+| **@nestjs/axios** | Clean HTTP client for calling OpenAI and Gemini without adding another dependency pattern. |
+| **class-validator** | Validates incoming payloads (base64 present, allowed mime types) before any paid API call is made. |
+| **envalid** | Fails fast at startup with typed, validated env vars — provider, API keys, and models are explicit and documented. |
+
+### AI providers
+
+| Tool | Why |
+|------|-----|
+| **OpenAI `gpt-4o-mini`** | Strong vision + JSON output, good default for quality and structured responses. |
+| **Google Gemini `gemini-1.5-flash`** | Solid free-tier option for development and demos; easy to swap in via env without code changes. |
+
+The server acts as a **thin BFF (backend-for-frontend)**: it owns secrets, normalizes messy model output, and exposes one stable endpoint to the app — regardless of which vision provider is active.
+
+---
+
 ## What it does
 
 1. User picks a meal photo from their library
